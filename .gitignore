@@ -215,6 +215,21 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-datasets/
+duckdb_sample/remote_access/datasets/
 
 .env
+
+www/
+
+# dbt duckdb 関連
+target/
+dbt_packages/
+logs/
+*.wal
+*.backup
+*.duckdb
+
+.terraform
+
+ir_research/results
+ir_research/data
