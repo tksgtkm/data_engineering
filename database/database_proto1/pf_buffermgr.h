@@ -42,12 +42,12 @@ public:
 
     RC AllocateBlock(char *&buffer);
 
-    RC DisposeBLock(char *buffer);
+    RC DisposeBlock(char *buffer);
 
 private:
     RC InsertFree(int slot);
     RC LinkHead(int slot);
-    RC UnLink(int slot);
+    RC Unlink(int slot);
     RC InternalAlloc(int &slot);
 
     RC ReadPage(int fd, PageNum pageNum, char *dest);

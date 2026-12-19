@@ -12,3 +12,16 @@ using namespace std;
 #define FILE2 "file2"
 
 // RC WriteFile
+
+int main() {
+    RC rc;
+
+    cerr.flush();
+    cout.flush();
+    cout << "Starting PF layer test.\n";
+    cout.flush();
+
+    unlink(FILE1);
+    unlink(FILE2);
+    
+}

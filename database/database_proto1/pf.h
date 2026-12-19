@@ -38,6 +38,48 @@ struct PF_FileHdr {
 
 class PF_BufferMgr;
 
+class PF_FileHandle {
+    friend class PF_Manager;
+public:
+    PF_FileHandle();
+    ~PF_FileHandle();
+    
+    PF_FileHandle (const PF_FileHandle &fileHandle);
+
+    PF_FileHandle& operator=(const PF_FileHandle &fileHandle);
+
+   RC GetFirstPage(PF_PageHandle &pageHandle) const;
+
+   RC GetNextPage (PageNum current, PF_PageHandle &pageHandle) const;
+
+   RC GetThisPage (PageNum pageNum, PF_PageHandle &pageHandle) const;
+
+   RC GetLastPage(PF_PageHandle &pageHandle) const;
+
+   RC GetPrevPage (PageNum current, PF_PageHandle &pageHandle) const;
+
+   RC AllocatePage(PF_PageHandle &pageHandle);
+   RC DisposePage (PageNum pageNum);
+   RC MarkDirty   (PageNum pageNum) const;
+   RC UnpinPage   (PageNum pageNum) const;
+
+   RC FlushPages  () const;
+
+   RC ForcePages  (PageNum pageNum=ALL_PAGES) const;
+
+private:
+
+    int IsValidPageNum(PageNum pageNum) const;
+
+    PF_BufferMgr *pBufferMgr;
+    PF_FileHdr hdr;
+    int bFileOpen;
+    int bHdrChanged;
+    int unixfd;
+};
+
+class PF_Manager;
+
 #define PF_PAGEPINNED      (START_PF_WARN + 0)
 #define PF_PAGENOTINBUF    (START_PF_WARN + 1)
 #define PF_INVALIDPAGE     (START_PF_WARN + 2)

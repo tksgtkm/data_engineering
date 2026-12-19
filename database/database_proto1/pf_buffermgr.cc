@@ -93,7 +93,93 @@ RC PF_BufferMgr::GetPage(int fd, PageNum pageNum, char **ppBuffer, int bMultiple
     if ((rc = hashTable.Find(fd, pageNum, slot)) && (rc != PF_HASHNOTFOUND))
         return rc;
     
+    if (rc == PF_HASHNOTFOUND) {
+        if (rc = InternalAlloc(slot))
+            return rc;
+        
+        if ((rc = ReadPage(fd, pageNum, bufTable[slot].pData)) ||
+            (rc = hashTable.Insert(fd, pageNum, slot)) ||
+            (rc = InitPageDesc(fd, pageNum, slot))) {
+            Unlink(slot);
+            InsertFree(slot);
+            return rc;
+        }
+    } else {
+        if (!bMultiplePins && bufTable[slot].pinCount > 0)
+            return PF_PAGEPINNED;
+        bufTable[slot].pinCount++;
+        if ((rc = Unlink(slot)) || (rc = LinkHead(slot)))
+            return rc;
+    }
+    *ppBuffer = bufTable[slot].pData;
+    return 0;
+}
+
+RC PF_BufferMgr::AllocatePage(int fd, PageNum pageNum, char **ppBuffer) {
+    RC rc;
+    int slot;
+
+    if (!(rc = hashTable.Find(fd, pageNum, slot)))
+        return PF_PAGEINBUF;
+    else if (rc != PF_HASHNOTFOUND)
+        return rc;
     
+    if ((rc = InternalAlloc(slot)))
+        return rc;
+    
+    if ((rc = hashTable.Insert(fd, pageNum, slot)) || (rc = InitPageDesc(fd, pageNum, slot))) {
+        Unlink(slot);
+        InsertFree(slot);
+        return rc;
+    }
+
+    *ppBuffer = bufTable[slot].pData;
+
+    return 0;
+}
+
+RC PF_BufferMgr::MarkDirty(int fd, PageNum pageNum) {
+    RC rc;
+    int slot;
+
+    if ((rc = hashTable.Find(fd, pageNum, slot))) {
+        if ((rc = PF_HASHNOTFOUND))
+            return PF_PAGENOTINBUF;
+        else
+            return rc;
+    }
+
+    if (bufTable[slot].pinCount == 0)
+        return PF_PAGEUNPINNED;
+    
+    bufTable[slot].bDirty = TRUE;
+
+    if ((rc = Unlink(slot)) || (rc = LinkHead(slot)))
+        return rc;
+    
+    return 0;
+}
+
+RC PF_BufferMgr::UnpinPage(int fd, PageNum pageNum) {
+    RC rc;
+    int slot;
+
+    if ((rc = hashTable.Find(fd, pageNum, slot))) {
+        if ((rc = PF_HASHNOTFOUND))
+            return PF_PAGENOTINBUF;
+        else
+            return rc;
+    }
+
+    if (bufTable[slot].pinCount == 0)
+        return PF_PAGEUNPINNED;
+    
+    if (--(bufTable[slot].pinCount) == 0) {
+        if ((rc = Unlink(slot)) || (rc = LinkHead(slot)))
+            return rc;
+    }
+
+    return 0;
 }
 
 RC PF_BufferMgr::InsertFree(int slot) {
@@ -118,7 +204,7 @@ RC PF_BufferMgr::LinkHead(int slot) {
     return 0;
 }
 
-RC PF_BufferMgr::UnLink(int slot) {
+RC PF_BufferMgr::Unlink(int slot) {
     if (first == slot)
         first = bufTable[slot].next;
     
@@ -158,7 +244,7 @@ RC PF_BufferMgr::InternalAlloc(int &slot) {
             bufTable[slot].bDirty = FALSE;
         }
 
-        if ((rc = hashTable.Delete(bufTable[slot].fd, bufTable[slot].pageNum)) || (rc = UnLink(slot)))
+        if ((rc = hashTable.Delete(bufTable[slot].fd, bufTable[slot].pageNum)) || (rc = Unlink(slot)))
             return rc;
     }
 
@@ -225,5 +311,26 @@ RC PF_BufferMgr::GetBlockSize(int &length) const {
 }
 
 RC PF_BufferMgr::AllocateBlock(char *&buffer) {
+    RC rc = OK_RC;
+
+    int slot;
+    if ((rc = InternalAlloc(slot)) != OK_RC)
+        return rc;
     
+    PageNum pageNum = PageNum(bufTable[slot].pData);
+
+    if ((rc = hashTable.Insert(MEMORY_FD, pageNum, slot) != OK_RC) ||
+        (rc = InitPageDesc(MEMORY_FD, pageNum, slot)) != OK_RC) {
+        Unlink(slot);
+        InsertFree(slot);
+        return rc;
+    }
+
+    buffer = bufTable[slot].pData;
+
+    return OK_RC;
+}
+
+RC PF_BufferMgr::DisposeBlock(char *buffer) {
+    return UnpinPage(MEMORY_FD, PageNum(buffer));
 }
