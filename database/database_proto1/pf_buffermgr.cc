@@ -94,7 +94,7 @@ RC PF_BufferMgr::GetPage(int fd, PageNum pageNum, char **ppBuffer, int bMultiple
         return rc;
     
     if (rc == PF_HASHNOTFOUND) {
-        if ((rc == InternalAlloc(slot)))
+        if ((rc = InternalAlloc(slot)))
             return rc;
 
         if ((rc = ReadPage(fd, pageNum, bufTable[slot].pData)) || (rc = hashTable.Insert(fd, pageNum, slot)) || (rc = InitPageDesc(fd, pageNum, slot))) {

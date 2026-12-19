@@ -18,5 +18,13 @@ RC TestPF();
 RC TestHash();
 
 int main() {
+    cerr.flush();
+    cout.flush();
+    cout << "Starting PF layer test.\n";
+    cout.flush();
+
+    unlink(FILE1);
+    unlink(FILE2);
+
     return 0;
 }
