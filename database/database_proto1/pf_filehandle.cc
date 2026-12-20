@@ -201,5 +201,44 @@ RC PF_FileHandle::FlushPages() const {
     if (!bFileOpen)
         return PF_CLOSEDFILE;
     
+    if (bHdrChanged) {
+        if (lseek(unixfd, 0, L_SET) < 0) {
+            return PF_UNIX;
+        }
+
+        int numBytes = write(unixfd, (char *)&hdr, sizeof(PF_FileHdr));
+        if (numBytes < 0)
+            return PF_UNIX;
+        if (numBytes != sizeof(PF_FileHdr))
+            return PF_HDRWRITE;
+        PF_FileHandle *dummy = (PF_FileHandle *)this;
+        dummy->bHdrChanged = FALSE;
+    }
+
+    return pBufferMgr->FlushPages(unixfd);
+}
+
+RC PF_FileHandle::ForcePages(PageNum pageNum) const {
+    if (!bFileOpen)
+        return PF_CLOSEDFILE;
     
+    if (bHdrChanged) {
+        if (lseek(unixfd, 0, L_SET) < 0)
+            return PF_UNIX;
+        
+        int numBytes = write(unixfd, (char *)&hdr, sizeof(PF_FileHdr));
+        if (numBytes < 0)
+            return PF_UNIX;
+        if (numBytes != sizeof(PF_FileHdr))
+            return PF_HDRWRITE;
+        
+        PF_FileHandle *dummy = (PF_FileHandle *)this;
+        dummy->bHdrChanged = FALSE;
+    }
+
+    return pBufferMgr->ForcePages(unixfd, pageNum);
+}
+
+int PF_FileHandle::IsValidPageNum(PageNum pageNum) const {
+    return bFileOpen && pageNum >= 0 && pageNum < hdr.numPages;
 }
